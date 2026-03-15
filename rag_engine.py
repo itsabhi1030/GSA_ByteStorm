@@ -1,5 +1,6 @@
 import os
 import json
+import streamlit as st
 from typing import List, Dict, Any
 from pydantic import BaseModel, Field
 import PyPDF2
@@ -27,16 +28,27 @@ class LegalStrategy(BaseModel):
 class RAGEngine:
     def __init__(self):
         """Initializes the RAG Engine, setting up Pinecone and Gemini client."""
-        gemini_api_key = os.environ.get("GEMINI_API_KEY")
-        if not gemini_api_key:
-            raise ValueError("GEMINI_API_KEY not set in environment.")
-        self.ai_client = genai.Client()
+        def get_cred(key):
+            val = os.environ.get(key)
+            if not val:
+                try:
+                    val = st.secrets.get(key)
+                except Exception:
+                    pass
+            return val
 
-        pinecone_api_key = os.environ.get("PINECONE_API_KEY")
-        pinecone_index_name = os.environ.get("PINECONE_INDEX_NAME")
+        gemini_api_key = get_cred("GEMINI_API_KEY")
+        if not gemini_api_key:
+            raise ValueError("GEMINI_API_KEY not set in environment or Streamlit Secrets.")
+        
+        # Explicitly configure the client with the retrieved key
+        self.ai_client = genai.Client(api_key=gemini_api_key)
+
+        pinecone_api_key = get_cred("PINECONE_API_KEY")
+        pinecone_index_name = get_cred("PINECONE_INDEX_NAME")
 
         if not pinecone_api_key or not pinecone_index_name:
-            raise ValueError("Pinecone credentials missing. Please configure them in the .env file.")
+            raise ValueError("Pinecone credentials missing. Please configure them in the .env file or Streamlit Secrets.")
 
         self.pc = Pinecone(api_key=pinecone_api_key)
         self.index = self.pc.Index(pinecone_index_name)
