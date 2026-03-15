@@ -1,0 +1,8 @@
+streamlit
+pinecone
+google-genai
+PyPDF2
+python-dotenv
+pydantic
+
+fpdf
