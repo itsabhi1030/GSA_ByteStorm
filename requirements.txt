@@ -4,5 +4,7 @@ google-genai
 PyPDF2
 python-dotenv
 pydantic
-
 fpdf
+
+# Required only for running seed_db.py (Hugging Face dataset ingestion)
+datasets

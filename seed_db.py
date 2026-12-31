@@ -51,8 +51,8 @@ print("Connected.\n")
 # =============================================================================
 # SECTION 3: LOAD DATASET
 # opennyaiorg/InJudgements_dataset
-# Most-cited Indian court judgments 1950-2017 from India Kanoon.
-# Columns: text (full judgment), doc_id, IK_URL, case_type, court
+# Most-cited Indian court judgments 1950-2017 from IndianKanoon.
+# Columns used: Text (full judgment), Titles, Doc_url, Case_Type, Court_Name_Normalized
 # =============================================================================
 
 print("Downloading opennyaiorg/InJudgements_dataset from Hugging Face...")
@@ -80,7 +80,7 @@ print()
 
 # =============================================================================
 # SECTION 4: CHUNKING FUNCTION
-# Unlike vihaannnn dataset, InJudgements has FULL judgment text per row.
+# InJudgements provides full judgment text per row.
 # Judgments can be 50,000+ characters. We must chunk before embedding.
 # Strategy: split into 1000-char chunks with 200-char overlap.
 # =============================================================================
@@ -113,6 +113,32 @@ BATCH_SIZE    = 50    # Vectors per Pinecone upsert call
 SLEEP_SECS    = 1.5   # Pause between batches — Gemini free tier rate limit
 MIN_CHUNK_LEN = 50    # Skip chunks shorter than this
 
+# Lookup table — exact decision dates for landmark Indian cases.
+# Used to populate the `exact_date` metadata field so RATIO AI can
+# surface date-formatted citations (e.g. "Shreya Singhal v. Union of India on March 24, 2015").
+LANDMARK_CASE_DATES = {
+    "Shreya Singhal v. Union of India":                    "March 24, 2015",
+    "K.S. Puttaswamy v. Union of India":                   "August 24, 2017",
+    "Navtej Singh Johar v. Union of India":                "September 6, 2018",
+    "Kesavananda Bharati v. State of Kerala":              "April 24, 1973",
+    "Maneka Gandhi v. Union of India":                     "January 25, 1978",
+    "ADM Jabalpur v. Shivkant Shukla":                     "April 28, 1976",
+    "S.R. Bommai v. Union of India":                       "March 11, 1994",
+    "Vishaka v. State of Rajasthan":                       "August 13, 1997",
+    "M.C. Mehta v. Union of India":                        "December 20, 1986",
+    "Indian Young Lawyers Association v. State of Kerala": "September 28, 2018",
+    "Joseph Shine v. Union of India":                      "September 27, 2018",
+    "Aruna Shanbaug v. Union of India":                    "March 7, 2011",
+    "Lily Thomas v. Union of India":                       "July 10, 2013",
+    "Subramanian Swamy v. Union of India":                 "May 13, 2016",
+    "Indra Sawhney v. Union of India":                     "November 16, 1992",
+    "State of Madras v. Champakam Dorairajan":             "April 9, 1951",
+    "A.K. Gopalan v. State of Madras":                     "May 19, 1950",
+    "Olga Tellis v. Bombay Municipal Corporation":         "July 10, 1985",
+    "Hussainara Khatoon v. State of Bihar":                "March 9, 1979",
+    "Francis Coralie Mullin v. Union Territory of Delhi":  "January 13, 1981",
+}
+
 # =============================================================================
 # SECTION 6: MAIN INGESTION LOOP
 # For each judgment row:
@@ -131,16 +157,6 @@ chunk_counter   = 0
 print("Starting ingestion...\n")
 
 for row_idx, row in enumerate(data):
-
-    # DEBUG — print first 3 rows raw, then remove this block
-    if row_idx < 3:
-        print(f"\n--- DEBUG ROW {row_idx} ---")
-        print(f"  Type of row: {type(row)}")
-        print(f"  row['Text'] type: {type(row['Text'])}")
-        print(f"  row['Text'] value: {str(row['Text'])[:200]}")
-        print(f"  row.get('Text') value: {str(row.get('Text', 'NOT_FOUND'))[:200]}")
-        print(f"  len check: {len(str(row.get('Text', '') or '').strip())}")
-        print(f"---")
 
     # Extract fields — use .get() with fallbacks so missing fields never crash
     full_text  = str(row.get("Text", "") or "").strip()
@@ -175,7 +191,7 @@ for row_idx, row in enumerate(data):
             continue
 
         # Package for Pinecone
-        # Store IK_URL in metadata — app.py uses this for hyperlinks to IndianKanoon
+        # Store IndianKanoon URL in metadata for source verification
         vectors_batch.append({
             "id":     f"{doc_id}_chunk_{chunk_idx}",
             "values": vector,
@@ -184,9 +200,15 @@ for row_idx, row in enumerate(data):
                 "text":       chunk[:1000],  # Pinecone metadata 40KB limit
                 "case_type":  case_type,
                 "court":      court,
-                "ik_url":     ik_url,        # India Kanoon direct URL
+                "ik_url":     ik_url,        # IndianKanoon direct URL
                 "chunk_index": chunk_idx,
                 "source":     "opennyaiorg/InJudgements_dataset",
+                # Exact decision date — populated for known landmark cases
+                "exact_date": next(
+                    (date for name, date in LANDMARK_CASE_DATES.items()
+                     if name.lower() in doc_id.lower()),
+                    ""
+                ),
             }
         })
         chunk_counter += 1

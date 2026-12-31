@@ -87,7 +87,10 @@ class RAGEngine:
                 text = page.extract_text()
                 if text:
                     extracted_text += text + "\n"
-            return extracted_text.strip()
+            result_text = extracted_text.strip()
+            word_count = len(result_text.split())
+            print(f"\n[PDF PARSER] ✅ Pages read: {pages_to_read} | Total words extracted: {word_count:,}")
+            return result_text
         except Exception as e:
             raise Exception(f"Failed to parse PDF: {str(e)}")
 
@@ -100,12 +103,18 @@ class RAGEngine:
                 config=types.EmbedContentConfig(output_dimensionality=768)
             )
             query_vector = embedding_response.embeddings[0].values
+            print(f"\n[EMBEDDING] ✅ 768-dimensional query vector generated successfully.")
 
             results = self.index.query(
                 vector=query_vector,
                 top_k=top_k,
                 include_metadata=True
             )
+
+            match_count = len(results.matches)
+            print(f"[PINECONE]  ✅ Query complete — {match_count} match(es) returned.")
+            for i, match in enumerate(results.matches):
+                print(f"             Match {i+1}: score={round(float(match.score), 4)} | id={match.id}")
 
             retrieved_cases = []
             for match in results.matches:
@@ -115,6 +124,8 @@ class RAGEngine:
                     "id": match.id,
                     # Capture similarity score per match for frontend UI
                     "score": round(float(match.score), 4),
+                    # Pull exact_date from metadata for UI chips and prompt context
+                    "exact_date": match.metadata.get("exact_date", ""),
                 }
                 retrieved_cases.append(case_info)
             return retrieved_cases
@@ -163,10 +174,14 @@ class RAGEngine:
         else:
             for i, case in enumerate(retrieved_cases):
                 title = case['metadata'].get('title', 'Unknown Case Title')
+                exact_date = case.get('exact_date', '')
                 text = case['text']
-                precedents_context += f"\n--- Precedent {i+1} : {title} ---\n{text}\n"
+                # Include exact_date in the section header so Gemini sees it
+                date_suffix = f" ({exact_date})" if exact_date else ""
+                precedents_context += f"\n--- Precedent: {title}{date_suffix} ---\n{text}\n"
 
         # 2. Build the prompt
+        print(f"\n[GEMINI]    ⚡ Compiling prompt and sending to Gemini 2.5 Flash...")
         prompt = f"""
         You are a Senior Legal Assistant advising an Indian lawyer.
 
@@ -183,6 +198,7 @@ class RAGEngine:
         Your task is to analyze the current case in light of the retrieved precedents.
         Extract the winning arguments and losing arguments. Provide exact citations linked to the original texts of the retrieved precedents to prevent hallucination.
         Never hallucinate. If a precedent does not apply, explain why. Only use the provided <retrieved_precedents>.
+        When providing exact citations, format the source case name to include the exact date, e.g., 'Shreya Singhal v. Union of India on March 24, 2015'.
         """
 
         # 3. Call Gemini 2.5 Flash
@@ -199,14 +215,17 @@ class RAGEngine:
         except Exception as e:
             raise Exception(f"Failed to generate strategy from LLM: {str(e)}")
 
+        print(f"[GEMINI]    ✅ Response received from Gemini 2.5 Flash.")
+
         # 4. Parse response and enrich with metadata
         result = json.loads(response.text)
 
-        # Attach retrieved case metadata for UI chips
+        # Attach retrieved case metadata (including exact_date) for UI chips
         result["_retrieved_cases"] = [
             {
                 "title": c["metadata"].get("title", "Unknown"),
                 "score": c["score"],
+                "exact_date": c.get("exact_date", ""),
             }
             for c in retrieved_cases
         ]

@@ -14,8 +14,7 @@ import base64
 from fpdf import FPDF
 import os
 
-# Hackathon-style comment: Refactoring this to prevent the annoying Streamlit re-run bug.
-# We generate the PDF on the fly into base64 and bind it to an HTML <a> tag for stateless downloading.
+# Generate the PDF as Base64 and bind to an HTML download link to avoid Streamlit rerun resets.
 
 
 def create_legal_pdf(analysis_data):
@@ -77,7 +76,7 @@ st.markdown("""
     .sidebar-logo { text-align: center; color: #F5D061; font-size: 3rem; font-weight: 800; margin-bottom: 0px; line-height: 1.1; }
     .sidebar-subtitle { text-align: center; font-size: 0.9rem; color: #A0B0D0; margin-top: 0px; margin-bottom: 20px; letter-spacing: 2px; text-transform: uppercase; }
 
-    /* UI/UX IMPROVEMENT 3: High-contrast dark text on the yellow Generate button */
+    /* High-contrast dark text on gold action buttons */
     .stButton > button { background: linear-gradient(135deg, #D4AF37 0%, #F5D061 100%); color: #070C1A !important; border: none; border-radius: 6px; font-weight: bold; transition: all 0.3s ease; text-transform: uppercase; letter-spacing: 1px; }
     .stButton > button:hover { background: linear-gradient(135deg, #F5D061 0%, #FFE071 100%); box-shadow: 0px 4px 15px rgba(245, 208, 97, 0.4); border: none; color: #070C1A !important; }
 
@@ -97,7 +96,7 @@ st.markdown("""
     .precedent-chip { display: inline-block; background: rgba(245,208,97,0.1); border: 1px solid rgba(245,208,97,0.25); border-radius: 20px; padding: 3px 12px; font-size: 0.75rem; color: #F5D061; margin: 3px 3px 3px 0; transition: background 0.2s ease; }
     .precedent-chip:hover { background: rgba(245,208,97,0.25); cursor: pointer; }
 
-    /* UI/UX IMPROVEMENT 1: Metric Alignment */
+    /* Uniform metric card height for baseline chip alignment */
     .metric-container {
         display: flex;
         flex-direction: column;
@@ -224,7 +223,7 @@ with col1:
             unsafe_allow_html=True
         )
     else:
-        # UI/UX IMPROVEMENT 2: Clear State on File Removal
+        # Clear prior analysis when the uploaded file is removed
         st.session_state.analysis_result = None
 
     generate_clicked = st.button(
@@ -275,7 +274,7 @@ with col2:
         else:
             result = st.session_state.analysis_result
 
-            # Hackathon-style comment: Injecting the master header natively with custom HTML to avoid Streamlit's default anchor chain-links
+            # Custom HTML header to avoid Streamlit's default anchor link icons
             b64_pdf = create_legal_pdf(result)
 
             master_text = f"--- RATIO AI - Legal Analysis ---\n\n"
@@ -346,7 +345,9 @@ with col2:
             if retrieved:
                 chips = "".join([
                     f'<a href="https://indiankanoon.org/search/?formInput={urllib.parse.quote(c["title"])}" target="_blank" style="text-decoration:none;">'
-                    f'<span class="precedent-chip">{c["title"]} · {min(max(int(round(c["score"] * 100)), 0), 100)}% ↗</span></a>'
+                    f'<span class="precedent-chip">{c["title"]}'
+                    + (f' · {c["exact_date"]}' if c.get("exact_date") else "")
+                    + f' · {min(max(int(round(c["score"] * 100)), 0), 100)}% ↗</span></a>'
                     for c in retrieved
                 ])
                 st.markdown(
