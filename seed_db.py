@@ -1,7 +1,7 @@
 # =============================================================================
-# seed_db.py — RATIO AI
+# seed_db.py: RATIO AI
 # Ingests opennyaiorg/InJudgements_dataset into Pinecone.
-# Most-cited Indian court judgments 1950–2017, all 8 case types.
+# Most-cited Indian court judgments (1950-2017), all 8 case types.
 # Includes IndianKanoon URLs per case for citation verification.
 #
 # Run once: python seed_db.py
@@ -28,7 +28,7 @@ HF_TOKEN         = os.environ.get("HF_TOKEN")
 
 if not PINECONE_API_KEY or not PINECONE_INDEX or not GEMINI_API_KEY:
     raise ValueError(
-        "Missing keys in .env — ensure PINECONE_API_KEY, "
+        "Missing keys in .env. Ensure PINECONE_API_KEY, "
         "PINECONE_INDEX_NAME, and GEMINI_API_KEY are all set."
     )
 
@@ -56,7 +56,7 @@ print("Connected.\n")
 # =============================================================================
 
 print("Downloading opennyaiorg/InJudgements_dataset from Hugging Face...")
-print("(First run downloads the dataset — may take a few minutes)\n")
+print("(The first run downloads the dataset and may take a few minutes.)\n")
 
 try:
     ds = load_dataset(
@@ -68,7 +68,7 @@ except Exception as e:
 
 data = ds["train"]
 
-# Print what we loaded — verify before wasting any API calls
+# Preview the loaded dataset before making any API calls
 print(f"Rows loaded   : {len(data)}")
 print(f"Columns found : {data.column_names}")
 print(f"\nFirst row preview:")
@@ -88,9 +88,8 @@ print()
 def chunk_text(text: str, chunk_size: int = 1000, overlap: int = 200):
     """
     Splits a full judgment text into overlapping chunks.
-    overlap ensures context isn't lost at chunk boundaries —
-    a sentence cut off at the end of chunk N appears at the
-    start of chunk N+1 so nothing falls through the cracks.
+    Overlap keeps context intact across chunk boundaries, so a sentence
+    cut off at the end of chunk N still appears at the start of chunk N+1.
     """
     chunks = []
     start = 0
@@ -110,10 +109,10 @@ def chunk_text(text: str, chunk_size: int = 1000, overlap: int = 200):
 # =============================================================================
 
 BATCH_SIZE    = 50    # Vectors per Pinecone upsert call
-SLEEP_SECS    = 1.5   # Pause between batches — Gemini free tier rate limit
+SLEEP_SECS    = 1.5   # Pause between batches to stay within Gemini free tier limits
 MIN_CHUNK_LEN = 50    # Skip chunks shorter than this
 
-# Lookup table — exact decision dates for landmark Indian cases.
+# Exact decision dates for landmark Indian cases.
 # Used to populate the `exact_date` metadata field so RATIO AI can
 # surface date-formatted citations (e.g. "Shreya Singhal v. Union of India on March 24, 2015").
 LANDMARK_CASE_DATES = {
@@ -158,7 +157,7 @@ print("Starting ingestion...\n")
 
 for row_idx, row in enumerate(data):
 
-    # Extract fields — use .get() with fallbacks so missing fields never crash
+    # Read row fields with .get() fallbacks so missing values do not crash ingestion
     full_text  = str(row.get("Text", "") or "").strip()
     doc_id     = str(row.get("Titles", "") or f"doc_{row_idx}")
     ik_url     = str(row.get("Doc_url", "") or "")
@@ -186,7 +185,7 @@ for row_idx, row in enumerate(data):
             vector = embed_response.embeddings[0].values
 
         except Exception as e:
-            print(f"  [!] Embed failed row {row_idx} chunk {chunk_idx} — skipping. {e}")
+            print(f"  [!] Embed failed on row {row_idx}, chunk {chunk_idx} (skipping): {e}")
             total_skipped += 1
             continue
 
@@ -203,7 +202,7 @@ for row_idx, row in enumerate(data):
                 "ik_url":     ik_url,        # IndianKanoon direct URL
                 "chunk_index": chunk_idx,
                 "source":     "opennyaiorg/InJudgements_dataset",
-                # Exact decision date — populated for known landmark cases
+                # Exact decision date for known landmark cases
                 "exact_date": next(
                     (date for name, date in LANDMARK_CASE_DATES.items()
                      if name.lower() in doc_id.lower()),

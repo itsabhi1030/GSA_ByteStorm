@@ -112,7 +112,7 @@ class RAGEngine:
             )
 
             match_count = len(results.matches)
-            print(f"[PINECONE]  ✅ Query complete — {match_count} match(es) returned.")
+            print(f"[PINECONE]  ✅ Query complete: {match_count} match(es) returned.")
             for i, match in enumerate(results.matches):
                 print(f"             Match {i+1}: score={round(float(match.score), 4)} | id={match.id}")
 
@@ -142,9 +142,9 @@ class RAGEngine:
     ) -> float:
         """
         Calculates a confidence score (0.0 - 100.0) based on:
-          A. Retrieval Quality (50%) — avg cosine similarity of retrieved cases
-          B. Coverage (30%) — how many of the top_k slots were filled
-          C. Output Completeness (20%) — how many citations Gemini produced (max top_k)
+          A. Retrieval Quality (50%): average cosine similarity of retrieved cases
+          B. Coverage (30%): share of the top_k slots filled
+          C. Output Completeness (20%): share of citations returned by Gemini (capped at top_k)
         """
         # Component A: average similarity score across retrieved cases
         if retrieved_cases:

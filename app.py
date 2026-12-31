@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # =============================================================================
-# app.py — RATIO AI: The Citational Legal Engine
-# Pure UI layer — zero API keys, zero credentials.
+# app.py: RATIO AI (The Citational Legal Engine)
+# UI layer only; API credentials live in .env or Streamlit Secrets.
 # =============================================================================
 
 import streamlit as st
@@ -153,9 +153,9 @@ with st.sidebar:
 
         if health is None:
             st.markdown(
-                '<div class="status-row"><div class="dot dot-yellow"></div>Gemini &mdash; not checked</div>', unsafe_allow_html=True)
+                '<div class="status-row"><div class="dot dot-yellow"></div>Gemini: not checked</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="status-row"><div class="dot dot-yellow"></div>Pinecone &mdash; not checked</div>', unsafe_allow_html=True)
+                '<div class="status-row"><div class="dot dot-yellow"></div>Pinecone: not checked</div>', unsafe_allow_html=True)
             st.markdown(
                 '<div style="font-size:0.72rem; color:#4A5E88; margin-top:6px;">Click above to verify live connections.</div>', unsafe_allow_html=True)
         else:
@@ -250,11 +250,11 @@ with col1:
     st.divider()
     with st.expander("How RATIO AI works"):
         st.markdown("""
-        **1. Extract** — PDF text is parsed server-side using PyPDF2.
-        **2. Embed** — Case text is converted to a 768-dim vector via Gemini embedding-001.
-        **3. Retrieve** — Pinecone finds the top 3 most similar precedents using cosine similarity.
-        **4. Generate** — Gemini 2.5 Flash returns a Pydantic-validated JSON strategy.
-        **5. Cite** — Every argument is tied to a retrieved precedent. No hallucination.
+        **1. Extract:** PDF text is parsed server-side with PyPDF2.
+        **2. Embed:** Case text is converted into a 768-dim vector using Gemini embedding-001.
+        **3. Retrieve:** Pinecone finds the top 3 closest precedents by cosine similarity.
+        **4. Generate:** Gemini 2.5 Flash produces a Pydantic-validated JSON strategy.
+        **5. Cite:** Every argument maps back to a retrieved precedent.
         """)
 
 with col2:
@@ -471,7 +471,7 @@ with col2:
                         f'<div style="background:#0F1A35; border-left:3px solid #F5D061; '
                         f'border-radius:0 8px 8px 0; padding:10px 14px; margin-bottom:8px;">'
                         f'<div style="font-size:0.75rem; color:#F5D061; font-weight:bold; text-transform:uppercase; margin-bottom:4px;">'
-                        f'<a href="{search_url}" target="_blank" style="color:#F5D061; text-decoration:none;">Citation {i} — {source} ↗</a></div>'
+                        f'<a href="{search_url}" target="_blank" style="color:#F5D061; text-decoration:none;">Citation {i}: {source} ↗</a></div>'
                         f'<div style="font-size:0.88rem; color:#A0B0D0; line-height:1.6;">{relevance}</div>'
                         f'</div>',
                         unsafe_allow_html=True
